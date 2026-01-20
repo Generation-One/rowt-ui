@@ -287,7 +287,7 @@ export class ApiClient {
 
         // Apply pagination
         const page = params.page || 1;
-        const limit = params.limit || 10;
+        const limit = params.limit || 30;
         const startIndex = (page - 1) * limit;
         const endIndex = startIndex + limit;
         const paginatedLinks = filteredLinks.slice(startIndex, endIndex);
