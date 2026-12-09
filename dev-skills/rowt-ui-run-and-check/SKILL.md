@@ -21,7 +21,9 @@ not make obvious.
   `build:bundle`, `build:legacy`, `watch` and `build.sh` skip that step: their output has no server
   address, and the page shows the configuration error.
 - **The server address is fixed at build time and the bundle is public.** To point a build somewhere
-  else, rebuild. Never put anything but the address and `NODE_ENV` in `.env`.
+  else, rebuild. There is no runtime fallback: `window.ROWT_API_ENDPOINT` and the `<meta>` tag are
+  never reached in a browser, because `ConfigLoader.getApiEndpoint` throws on `process` first. Never
+  put anything but the address and `NODE_ENV` in `.env`.
 - **The build does not type-check** (esbuild strips types), so it passes with the one old `tsc` error
   (`WellKnownComponent.showError` is private where `BaseComponent` has it public). Run
   `npx tsc --noEmit` and compare with that one line; do not add to it.
@@ -29,10 +31,11 @@ not make obvious.
 
 ## Run
 
-- `npm run dev` builds once and serves `dist/` on 8080; it does not watch. Stop it and run it again
-  after a change. It needs a running rowt-server for anything beyond the login page: start a local one
-  (rowt-server's docs, "Run it on your own computer") and set `ROWT_API_ENDPOINT=http://localhost:3000`.
-  rowt-server allows any origin, so no proxy is needed.
+- `npm run dev` builds once and serves `dist/` on 8080 (`PORT = 8080` is fixed in `dev-server.js`,
+  and a `PORT` variable is ignored, so a second run on the same machine collides); it does not
+  watch. Stop it and run it again after a change. It needs a running rowt-server for anything beyond
+  the login page: start a local one (rowt-server's docs, "Run it on your own computer") and set
+  `ROWT_API_ENDPOINT=http://localhost:3000`. rowt-server allows any origin, so no proxy is needed.
 - **Make no calls to Local's live link server** from a local build, including to look. A build whose
   `.env` points at the live address would send real sign-ins and edits there.
 - Sign in with the admin email and password you gave the local server. Log in once per session: the
@@ -50,8 +53,8 @@ not make obvious.
 - A change to what the dashboard sends must be read against the server's controller for that route
   (`rowt-server/src/**/*.controller.ts`): the dashboard decides nothing about access.
 - The Docker image: `docker build --build-arg ROWT_API_ENDPOINT=http://localhost:3000 -t rowt-ui .`
-  then run it on port 3000; `/health` answers `healthy`. The container installs nginx from the
-  internet every time it starts.
+  then run it on port 3000; `/health` answers `healthy`. Each new container installs nginx from the
+  internet on its first start.
 
 ## Checklist
 

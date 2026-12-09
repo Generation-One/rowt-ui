@@ -1,7 +1,7 @@
 # Key files: read these first
 
 About twenty files that explain how rowt-ui works, grouped by what they do, one line each on why
-they matter. Paths are from the repo root. The app is about 7,400 lines of TypeScript in 20 files;
+they matter. Paths are from the repo root. The app is about 7,800 lines of TypeScript in 22 files;
 most of it is the two biggest screens (`link-form-component.ts`, `link-list-component.ts`). A few
 files in other repos complete the picture (last section).
 
@@ -9,12 +9,15 @@ files in other repos complete the picture (last section).
 
 1. `build.js`: the whole build. Reads `.env`, bakes **every key in it** into the bundle with esbuild
    `--define`, runs esbuild, copies `index.html` and `public/`. No `ROWT_API_ENDPOINT`: it stops.
-2. `src/config/app-config.ts`: where the server address comes from (`process.env.ROWT_API_ENDPOINT`
-   at build time, then `window.ROWT_API_ENDPOINT`), and the configuration error if neither is there.
+2. `src/config/app-config.ts`: where the server address comes from: only
+   `process.env.ROWT_API_ENDPOINT` baked in at build time (the `window.ROWT_API_ENDPOINT` check
+   after it is never reached in a browser), and the configuration error if it is missing.
+   `validateApiEndpoint` in it has no caller.
 3. `index.html`: the page shell (loading, login, dashboard and modal containers) and a small script
-   that copies a `<meta name="rowt-api-endpoint">` tag into `window.ROWT_API_ENDPOINT`.
+   that copies a `<meta name="rowt-api-endpoint">` tag into `window.ROWT_API_ENDPOINT`, which
+   nothing then uses.
 4. `Dockerfile`, `docker-entrypoint.sh`, `nginx.conf`: the image Radiate builds; the entrypoint
-   installs nginx at every container start.
+   installs nginx on the first start of each new container.
 
 ## Start-up and sign-in
 
@@ -27,7 +30,8 @@ files in other repos complete the picture (last section).
    reaches into the SDK's `client` for them).
 8. `node_modules/rowt-console-sdk/dist/RowtConsole.js` (outside the repo, 0.0.1): where the tokens
    live and how they are sent: `localStorage` keys `access_token` and `refresh_token`, a Bearer header
-   on every call, and one automatic refresh on a 401. Read it before changing sign-in.
+   on every call, and one automatic refresh on a 401 (which hangs if the refresh is refused: see
+   data-paths section 1). Read it before changing sign-in.
 
 ## Server calls
 
@@ -42,10 +46,11 @@ files in other repos complete the picture (last section).
 
 12. `src/components/dashboard-component.ts`: the four tabs (Overview, Projects, Links, Well-Known)
     and the signed-in user's name.
-13. `src/components/project-manager.ts`: project list and create form. Shows each project's API key
-    in clear and creates a project with `userId` taken from the signed-in user held in memory.
+13. `src/components/project-manager.ts`: project list, create form (`handleCreateProject`) and edit
+    form (`handleEditProject`, which sends `POST /projects/update`). Shows each project's API key in
+    clear and creates a project with `userId` taken from the signed-in user held in memory.
 14. `src/components/link-manager-component.ts`: switches between list, create and edit, and calls
-    `ApiClient`.
+    `ApiClient`. (`src/components/link-manager.ts` next to it is an older, unused screen.)
 15. `src/components/link-form-component.ts`: the link form (1,300 lines): custom short code, URL
     template, metadata. Puts the selected project's `apiKey` in the create and edit request.
 16. `src/components/link-list-component.ts`: the link table, copy, QR and delete.
