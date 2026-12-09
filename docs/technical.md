@@ -1,7 +1,25 @@
 # Rowt UI: technical guide
 
 The commands below were run on 8 December 2026 against `main` at `66f0d4e`, on Linux (Ubuntu, Node
-22.23, Docker 28) and on Ubuntu under WSL2 (Node 20.20). What was not run is marked **not run**.
+22.23, Docker 28) and on Ubuntu under WSL2 (Node 20.20). On 9 December the type check and build were
+re-run on `8921b42` (same results) and the dashboard's service layer was run in Node against a local
+rowt-server ([data-paths.md](data-paths.md)). What was not run is marked **not run**.
+
+**Read next:** [key-files.md](key-files.md) (about twenty files, grouped by job),
+[data-paths.md](data-paths.md) (sign-in, projects and keys, links, `.well-known` files, with the
+function behind each step), and the skills in [../dev-skills/](../dev-skills/).
+
+## How it fits
+
+The dashboard talks to one server, rowt-server, and nothing else. **Called by:** staff in a browser;
+nothing else calls it, and nothing in it is called from outside (it serves static files).
+**It calls:** rowt-server's `/auth/*`, `/projects/*`, `/link/*`, `/users/currentUser` and
+`/well-known/*` routes, through `rowt-console-sdk` (axios, with the token from `localStorage`) and
+three plain `fetch` calls for link create, edit and delete (with the project's API key in the body and
+no token). **Stores:** only the two tokens, in the browser's `localStorage`; no cookies, no server-side
+state of its own. **Does not call:** Radiate, Platform Core, Zitadel, the hubs or the apps. The links
+it manages are read by the Local apps and built by the hubs: see
+[rowt-server's data-paths](https://github.com/Generation-One/rowt-server/blob/main/docs/data-paths.md).
 
 ## Stack
 
@@ -102,8 +120,12 @@ not contain it) and serves `dist/` with `nginx.conf`. `BUILD_MODE=development` r
 
 **How Local deploys it:** Radiate, Local's deployment tool (`G1.Radiate`, service definition
 `Servers/DockerRowtUi.cs` in the `Pack1` deployments), clones this repo's `main` branch, builds the
-`Dockerfile` with `ROWT_API_ENDPOINT` set to the server's public address, and runs it behind
-Traefik. **Merging to `main` is what the next deploy picks up.**
+`Dockerfile` with `NODE_ENV=production` and `ROWT_API_ENDPOINT` set from Radiate's setting `Api` for
+the service (the server's public address), and runs it behind Traefik on port 80. Radiate puts the
+two variables in both the container's environment and the build (`EnvBuilder`), and the image bakes
+them into the bundle. **Merging to `main` is what the next deploy picks up.** The container
+restarts automatically if it exits (`unless-stopped`, set by Radiate for every container it starts).
+A change of the server's public address needs a rebuild of this image, not only a setting.
 
 The compose files and the `Makefile` are the original author's own Docker set-up, not how Local
 deploys. `docker-compose.prod.yml` expects an external network `traefik-network`, and the

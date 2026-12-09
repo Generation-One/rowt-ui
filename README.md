@@ -6,7 +6,10 @@ links. Plain TypeScript, bundled by esbuild.
 
 - **What it is and who uses it:** [docs/overview.md](docs/overview.md)
 - **Build, configuration, run and deploy:** [docs/technical.md](docs/technical.md)
-- **Working on the code (people and agents):** [AGENTS.md](AGENTS.md)
+- **The twenty files to read first:** [docs/key-files.md](docs/key-files.md)
+- **What each call sends and what it leaves to the server:** [docs/data-paths.md](docs/data-paths.md)
+- **Working on the code (people and agents):** [AGENTS.md](AGENTS.md) and
+  [dev-skills/](dev-skills/)
 
 Quick start (Node 18+, and a rowt-server to talk to):
 

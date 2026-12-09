@@ -16,7 +16,7 @@ disabling a control here is not access control; who may do what is decided by ro
 
 | Step | Function | Behaviour |
 |---|---|---|
-| Server address | `ConfigLoader.getApiEndpoint` (`src/config/app-config.ts:57`) | `process.env.ROWT_API_ENDPOINT` as baked by `build.js`, else `window.ROWT_API_ENDPOINT`. None: the configuration error screen |
+| Server address | `ConfigLoader.getApiEndpoint` (`src/config/app-config.ts:63`) | `process.env.ROWT_API_ENDPOINT` as baked by `build.js`, else `window.ROWT_API_ENDPOINT`. None: the configuration error screen |
 | Sign in | `AuthService.login` (`src/services/auth-service.ts:13`) then `RowtSDKService.login` then SDK `login` | `POST /auth/login` with the email and password. The SDK saves `tokens.access_token` and `tokens.refresh_token` in `localStorage` (`RowtConsole.js`: `storeTokens`). The user the server returns (`id`, `email`, `role`) is held in `AuthService.currentUser` in memory |
 | Every call | the SDK's axios request interceptor (`RowtConsole.js:18`) | Adds `Authorization: Bearer <access_token>` from `localStorage` to every SDK call. **The `fetch` calls in `api-client.ts` do not send it** (section 3) |
 | Token expiry | the SDK's response interceptor (`RowtConsole.js:26`) | On a 401, one `POST /auth/refresh` with the stored refresh token, then the call is retried; if that fails the tokens are cleared |
@@ -31,9 +31,9 @@ server's admin password.
 | Step | Function | Behaviour |
 |---|---|---|
 | List | `ApiClient.getUserProjects` (`src/services/api-client.ts`) then SDK `getUserProjects` = `POST /projects/getUserProjects` | The server lists projects owned by the token's user; each comes with its `apiKey` in clear |
-| Show the key | `ProjectManager.createProjectCard` (`src/components/project-manager.ts:66`; key field near line 133) | A read-only box and a copy button |
+| Show the key | `ProjectManager.createProjectCard` (`src/components/project-manager.ts:66`; the key box is built at line 133) | A read-only box and a copy button |
 | Create | `ProjectManager.handleCreateProject` (line 408) then `ApiClient.createProject` then SDK `createProject` = `POST /projects/create` | The body's `userId` is `currentUser.id` from section 1 (line 421). **Ran:** a project made right after sign-in belongs to the admin and is listed; one made after a page reload belongs to whichever user `/users/currentUser` returned, and is **not** listed for the admin afterwards (`getUserProjects` filters by the token's user). The links of such a project still work |
-| Edit | `ApiClient.editProject` then SDK `updateProject` = `POST /projects/update` | Sends `{ id, ...fields }`. The dashboard's edit form does not send an `apiKey` |
+| Edit | `ProjectManager` edit form (`src/components/project-manager.ts:524`) then `ApiClient.editProject` (`src/services/api-client.ts:136`) then SDK `updateProject` = `POST /projects/update` | Sends `{ id, ...changed fields }` only; the form never sends the `apiKey` or the owner. What the server does with the body is in rowt-server's data-paths |
 | Replace the key | not in the dashboard | The SDK and `RowtSDKService.regenerateApiKey` exist; no screen calls them |
 
 ## 3. Links
