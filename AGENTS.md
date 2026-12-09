@@ -29,7 +29,8 @@ Read data-paths before changing a call to the server.
 npm ci
 cp .env.example .env     # set ROWT_API_ENDPOINT to the rowt-server address
 npm run build            # node build.js -> dist/; bakes .env into the bundle
-npx tsc --noEmit         # type check; 1 old error today, don't add to them
+npm run typecheck        # tsc --noEmit (TypeScript 7); must pass
+npm test                 # Vitest (jsdom): 14 tests; must pass
 npm run dev              # builds, then serves dist/ on http://localhost:8080 (no file watching)
 ```
 
@@ -43,7 +44,10 @@ lists this repo but does not run it yet.
 - **`main` is what production runs.** Local's deployment tool builds the live dashboard straight
   from `main`. Work on a branch, open a pull request, and only merge what is ready to go live.
   Deploys need the project's say-so.
-- **There are no tests and no CI.** Run the build and the type check, then check the change in the
+- **Tests and CI.** `npm test` (Vitest 5, jsdom) covers the login screen, the server-address
+  config, the data transformers and the event emitter; nothing covers the other screens or the
+  server calls. CI (`.github/workflows/ci.yml`, GitHub-hosted) runs install, type check, tests and
+  the build on every pull request and on `main`. For a change to a screen, also check it in the
   running dashboard against a local rowt-server, and say in the pull request what you did.
 - **Everything in `.env` is baked into the public bundle.** Only the server address and `NODE_ENV`
   belong there; never a key, token or password.
@@ -67,6 +71,13 @@ lists this repo but does not run it yet.
 `src/app.ts` start-up and screen switching; `src/components/` screens; `src/services/` server
 calls and sign-in; `src/config/app-config.ts` the server address; `build.js` the build. Old guides:
 `docs/archive/` (some out of date).
+
+## Fold refs
+
+Pass these in `context_search` `sources` before reading the code: Fold first, then the clone.
+
+- rowt-ui (this repo): `fold-community://fold.generation.one/4f3b3f71-e936-47a9-8c98-01344a63f0ae`
+- rowt-server (the API it calls): `fold-community://fold.generation.one/05ebc5d5-e6a0-4237-8ae5-98473c8d4502`
 
 ## Skills for working here
 

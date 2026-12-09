@@ -1,7 +1,8 @@
 # Rowt UI: technical guide
 
 The commands below were run on 8 December 2026 against `main` at `66f0d4e`, on Linux (Ubuntu, Node
-22.23, Docker 28) and on Ubuntu under WSL2 (Node 20.20). On 9 December the type check and build were
+22.23, Docker 28) and on Ubuntu under WSL2 (Node 20.20). The "Install, build and check" table below is from the Node 26 upgrade of 9
+December. On 9 December the type check and build were
 re-run on `8921b42` (same results) and the dashboard's service layer was run in Node against a local
 rowt-server ([data-paths.md](data-paths.md)). The refused-refresh and missing-address behaviours
 below were re-run on the same commit. What was not run is marked **not run**.
@@ -26,8 +27,8 @@ it manages are read by the Local apps and built by the hubs: see
 
 Plain TypeScript and DOM code, no UI framework. Bundled by esbuild into one ES module
 (`dist/main.js`, about 340 KB). Server calls go through `rowt-console-sdk` 0.0.1 (from npm, a small
-client for the Rowt API) plus some direct `fetch` calls. QR codes with `qrcode`. No tests, no
-linter.
+client for the Rowt API) plus some direct `fetch` calls. QR codes with `qrcode`. TypeScript 7 (type
+check only: esbuild strips the types), Vitest 5 with jsdom for the tests; no linter.
 
 ## Layout
 
@@ -72,23 +73,28 @@ Short links shown in the dashboard (and their QR codes) are built as
 
 ## Install, build and check
 
-Needs Node 18 or later (the image uses 18; checked with 20 and 22) and npm. No private packages.
+Needs Node 26 (`.nvmrc`; the image uses it too) and npm. No private packages.
 
 ```sh
 npm ci
 cp .env.example .env          # then set ROWT_API_ENDPOINT
 npm run build                 # node build.js -> dist/ (index.html, main.js, public/)
-npx tsc --noEmit              # type check
+npm run typecheck             # tsc --noEmit
+npm test                      # Vitest
 ```
 
-| Command | Result on 8 Dec 2026 |
+| Command | Result on 9 Dec 2026 (Node 26.15.0) |
 |---|---|
 | `npm ci` | passes (59 packages, a few seconds; npm reports known vulnerabilities) |
 | `npm run build` | passes (under a second); fails with a clear message if `.env` has no `ROWT_API_ENDPOINT` |
-| `npx tsc --noEmit` | **fails with one error**: `WellKnownComponent.showError` is private but public in `BaseComponent` (`src/components/well-known-component.ts`). The build does not type-check (esbuild only strips types), so the bundle still builds |
+| `npm run typecheck` | passes (TypeScript 7.0.2). The one error `main` had (`WellKnownComponent`'s `showError`, `showSuccess` and `setLoading` were private where `BaseComponent` has them protected) is fixed. The build still does not type-check |
+| `npm test` | **passes: 4 files, 14 tests** (about 1 s) |
 
-There are no tests and no CI. `make test` calls `npm test`, which does not exist. Say in a pull
-request how you checked a change (in the running dashboard, against a local rowt-server).
+The tests are small: the login screen (fields, empty and bad input, success, a refused sign-in), the
+server-address config, the data transformers and the event emitter. They do not call a server.
+CI (`.github/workflows/ci.yml`, GitHub-hosted) runs install, type check, tests and the build on
+every pull request and on `main`. Say in a pull request how you checked a change to a screen (in
+the running dashboard, against a local rowt-server).
 
 ## Run it on your own computer
 

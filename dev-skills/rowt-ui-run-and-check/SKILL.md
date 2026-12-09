@@ -24,9 +24,8 @@ not make obvious.
   else, rebuild. There is no runtime fallback: `window.ROWT_API_ENDPOINT` and the `<meta>` tag are
   never reached in a browser, because `ConfigLoader.getApiEndpoint` throws on `process` first. Never
   put anything but the address and `NODE_ENV` in `.env`.
-- **The build does not type-check** (esbuild strips types), so it passes with the one old `tsc` error
-  (`WellKnownComponent.showError` is private where `BaseComponent` has it public). Run
-  `npx tsc --noEmit` and compare with that one line; do not add to it.
+- **The build does not type-check** (esbuild strips types), so run `npm run typecheck` as well; it
+  passes on `main` and must stay passing.
 - `npm ci` is plain: no private packages, no token.
 
 ## Run
@@ -41,7 +40,11 @@ not make obvious.
 - Sign in with the admin email and password you gave the local server. Log in once per session: the
   server limits sign-ins to 5 a minute.
 
-## Prove a change (there are no tests and no CI)
+## Prove a change (small tests, CI, and your own check)
+
+- `npm test` (Vitest, jsdom, 14 tests) covers the login screen, the config, the data transformers and
+  the event emitter; CI runs it on every pull request. Add a test next to the file you change when
+  it is a pure function or a screen you can mount in jsdom.
 
 - A screen change: run it against a local server and use the screen. If you cannot open a browser,
   say so in the pull request rather than saying it works. What was proved so far without a browser: the

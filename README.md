@@ -11,7 +11,7 @@ links. Plain TypeScript, bundled by esbuild.
 - **Working on the code (people and agents):** [AGENTS.md](AGENTS.md) and
   [dev-skills/](dev-skills/)
 
-Quick start (Node 18+, and a rowt-server to talk to):
+Quick start (Node 26, see `.nvmrc`, and a rowt-server to talk to):
 
 ```sh
 npm ci
