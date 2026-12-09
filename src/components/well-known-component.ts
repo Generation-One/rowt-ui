@@ -411,7 +411,7 @@ export class WellKnownComponent extends BaseComponent {
     }
   }
 
-  private setLoading(loading: boolean): void {
+  protected setLoading(loading: boolean): void {
     this.isLoading = loading;
     const loadingElement = querySelector('#well-known-loading', this.container);
     const filesContainer = querySelector('#well-known-files-container', this.container);
@@ -435,12 +435,12 @@ export class WellKnownComponent extends BaseComponent {
     this.emit('modal:hide');
   }
 
-  private showSuccess(message: string): void {
+  protected showSuccess(message: string): void {
     // You can implement a toast notification system here
     console.log('Success:', message);
   }
 
-  private showError(message: string): void {
+  protected showError(message: string): void {
     // You can implement a toast notification system here
     console.error('Error:', message);
   }

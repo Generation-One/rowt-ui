@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Use Node.js from .nvmrc
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      # build.js reads the server address from .env and stops without it. The address here is only
+      # a stand-in for the check: nothing is called.
+      - name: Build
+        run: |
+          printf 'ROWT_API_ENDPOINT=http://localhost:3000\nNODE_ENV=production\n' > .env
+          npm run build
+
+      - name: Check the bundle carries the address and the files are there
+        run: |
+          grep -q 'http://localhost:3000' dist/main.js
+          test -f dist/index.html
+          test -f dist/public/dashboard.css

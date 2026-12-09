@@ -33,7 +33,8 @@ Step by step, with the function behind each: [data-paths.md](data-paths.md).
 **Where it runs.** Deployed by Local's deployment tool (Radiate) next to rowt-server, behind
 Traefik, built from this repo's `main` branch with the server's address baked in at build time.
 
-**State.** Live and in use. There are no automated tests.
+**State.** Live and in use. A small set of automated tests (14, Vitest) covers the login screen, the
+server-address config and two helper modules; CI runs them with the type check and the build.
 
 **The whole system.** How the link server and its dashboard fit with the rest of Local is in the
 `Generation-One/local-platform` repository: the [system overview](https://github.com/Generation-One/local-platform/blob/main/docs/system/overview.md), the [trust model](https://github.com/Generation-One/local-platform/blob/main/docs/system/trust.md),
