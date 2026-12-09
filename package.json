@@ -10,15 +10,21 @@
     "copy-assets": "node -e \"const fs=require('fs'); fs.copyFileSync('index.html','dist/index.html'); const copyDir=(s,d)=>{if(!fs.existsSync(d))fs.mkdirSync(d,{recursive:true}); fs.readdirSync(s).forEach(f=>{const sp=s+'/'+f,dp=d+'/'+f; fs.statSync(sp).isDirectory()?copyDir(sp,dp):fs.copyFileSync(sp,dp)})};copyDir('public','dist/public')\"",
     "watch": "npm run build:bundle -- --watch",
     "dev": "node dev-server.js",
-    "dev:watch": "npm run build && npm run watch & node dev-server.js"
+    "dev:watch": "npm run build && npm run watch & node dev-server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "esbuild": "^0.25.8",
-    "typescript": "^5.0.0"
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@types/qrcode": "^1.5.5",
+    "@types/qrcode": "^1.5.6",
     "qrcode": "^1.5.4",
     "rowt-console-sdk": "^0.0.1"
   }
