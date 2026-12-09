@@ -25,6 +25,11 @@ sign-in token. The links it manages are the ones behind merchant QR codes, custo
 courier invitations; what they do is described in
 [rowt-server's overview](https://github.com/Generation-One/rowt-server/blob/main/docs/overview.md).
 
+**What it relies on the server for.** Everything about who may do what. The dashboard has no roles of
+its own; it signs in with the server's admin account, keeps the two tokens in the browser's
+`localStorage`, and makes link create, edit and delete calls with the project's API key and no token.
+Step by step, with the function behind each: [data-paths.md](data-paths.md).
+
 **Where it runs.** Deployed by Local's deployment tool (Radiate) next to rowt-server, behind
 Traefik, built from this repo's `main` branch with the server's address baked in at build time.
 
@@ -37,4 +42,6 @@ the journey where a customer finds a merchant through its QR code or link
 screens are built and deployed ([journey 9](https://github.com/Generation-One/local-platform/blob/main/docs/system/journeys/09-build-release-deploy.md)).
 
 **Where to go next.** [technical.md](technical.md) for build, run, configuration and deploy;
-[../AGENTS.md](../AGENTS.md) for the rules when changing it.
+[key-files.md](key-files.md) for the twenty files to read first; [data-paths.md](data-paths.md) for
+what each step sends and relies on; [../AGENTS.md](../AGENTS.md) for the rules when changing it;
+[../dev-skills/](../dev-skills/) for what we have learned working in it.

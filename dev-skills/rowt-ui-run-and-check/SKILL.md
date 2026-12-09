@@ -1,0 +1,63 @@
+---
+name: rowt-ui-run-and-check
+description:
+  "Building, running and proving a change in rowt-ui (the dashboard for Local's link server): the
+  build-time server address, what npm run dev does and does not do, why the build passes while
+  type-check fails, how to prove a screen change with no tests, and the Docker image. Triggers: run
+  rowt-ui, ROWT_API_ENDPOINT, build.js, tsc error showError, dev server, prove a dashboard change,
+  .env baked into bundle, make test."
+---
+
+# Build, run and check rowt-ui
+
+The goal is a screen change you have seen work against a real server. Commands are in
+[AGENTS.md](../../AGENTS.md) and [docs/technical.md](../../docs/technical.md); this holds what they do
+not make obvious.
+
+## Build
+
+- **`npm run build` is `node build.js`, and it is the only build that reads `.env`.** It bakes every
+  key in `.env` into the bundle as `process.env.<KEY>` and stops without `ROWT_API_ENDPOINT`.
+  `build:bundle`, `build:legacy`, `watch` and `build.sh` skip that step: their output has no server
+  address, and the page shows the configuration error.
+- **The server address is fixed at build time and the bundle is public.** To point a build somewhere
+  else, rebuild. There is no runtime fallback: `window.ROWT_API_ENDPOINT` and the `<meta>` tag are
+  never reached in a browser, because `ConfigLoader.getApiEndpoint` throws on `process` first. Never
+  put anything but the address and `NODE_ENV` in `.env`.
+- **The build does not type-check** (esbuild strips types), so it passes with the one old `tsc` error
+  (`WellKnownComponent.showError` is private where `BaseComponent` has it public). Run
+  `npx tsc --noEmit` and compare with that one line; do not add to it.
+- `npm ci` is plain: no private packages, no token.
+
+## Run
+
+- `npm run dev` builds once and serves `dist/` on 8080 (`PORT = 8080` is fixed in `dev-server.js`,
+  and a `PORT` variable is ignored, so a second run on the same machine collides); it does not
+  watch. Stop it and run it again after a change. It needs a running rowt-server for anything beyond
+  the login page: start a local one (rowt-server's docs, "Run it on your own computer") and set
+  `ROWT_API_ENDPOINT=http://localhost:3000`. rowt-server allows any origin, so no proxy is needed.
+- **Make no calls to Local's live link server** from a local build, including to look. A build whose
+  `.env` points at the live address would send real sign-ins and edits there.
+- Sign in with the admin email and password you gave the local server. Log in once per session: the
+  server limits sign-ins to 5 a minute.
+
+## Prove a change (there are no tests and no CI)
+
+- A screen change: run it against a local server and use the screen. If you cannot open a browser,
+  say so in the pull request rather than saying it works. What was proved so far without a browser: the
+  service layer (`AuthService`, `ApiClient`) bundled with esbuild and run in Node with a stand-in
+  `localStorage`; it covers sign-in, project and link calls, not the screens.
+- Link create, edit and delete go straight to the server with the project's key and no token:
+  prove them against the server with a project you made, and check the resulting link at
+  `/<code>` on the server.
+- A change to what the dashboard sends must be read against the server's controller for that route
+  (`rowt-server/src/**/*.controller.ts`): the dashboard decides nothing about access.
+- The Docker image: `docker build --build-arg ROWT_API_ENDPOINT=http://localhost:3000 -t rowt-ui .`
+  then run it on port 3000; `/health` answers `healthy`. Each new container installs nginx from the
+  internet on its first start.
+
+## Checklist
+
+- `.env` holds only the server address (local) and `NODE_ENV`; not committed.
+- Build passes, `tsc` shows the same single error.
+- Tried against a local rowt-server; the pull request says what was and was not tried in a browser.
