@@ -30,5 +30,11 @@ Traefik, built from this repo's `main` branch with the server's address baked in
 
 **State.** Live and in use. There are no automated tests.
 
+**The whole system.** How the link server and its dashboard fit with the rest of Local is in the
+`Generation-One/local-platform` repository: the [system overview](https://github.com/Generation-One/local-platform/blob/main/docs/system/overview.md), the [trust model](https://github.com/Generation-One/local-platform/blob/main/docs/system/trust.md),
+the journey where a customer finds a merchant through its QR code or link
+([journey 1](https://github.com/Generation-One/local-platform/blob/main/docs/system/journeys/01-customer-finds-food.md)) and the one on how Local's services and
+screens are built and deployed ([journey 9](https://github.com/Generation-One/local-platform/blob/main/docs/system/journeys/09-build-release-deploy.md)).
+
 **Where to go next.** [technical.md](technical.md) for build, run, configuration and deploy;
 [../AGENTS.md](../AGENTS.md) for the rules when changing it.

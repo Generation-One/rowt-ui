@@ -16,5 +16,5 @@ cp .env.example .env     # set ROWT_API_ENDPOINT
 npm run dev              # http://localhost:8080
 ```
 
-The previous README, the API notes and the Docker guide are kept word for word in
-[docs/archive/](docs/archive/); parts of them are out of date.
+The previous README, the API notes and the Docker guide are kept in
+[docs/archive/](docs/archive/) (unchanged except the old README's licence line); parts of them are out of date.

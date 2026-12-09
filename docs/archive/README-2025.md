@@ -187,4 +187,4 @@ Uses the [rowt-console-sdk](https://npmjs.com/package/rowt-console-sdk) for all 
 
 ## License
 
-MIT License
+No LICENSE file; licence to be decided. (The 2025 text named a licence here; the repo has no LICENSE file, so that line was replaced on 9 Dec 2026.)

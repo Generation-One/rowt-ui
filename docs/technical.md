@@ -27,7 +27,7 @@ linter.
 | `dev-server.js` | Builds, then serves `dist/` on port 8080 |
 | `Dockerfile`, `docker-entrypoint.sh`, `nginx.conf`, `docker-compose*.yml`, `Makefile`, `docker-build.sh`, `validate-docker.js` | The container build and helpers |
 | `build.sh`, `serve-local.js`, `test-custom-shortcode.html`, `assets/` | Old helpers, not used by the build (see Old files) |
-| `docs/archive/` | The previous README, API notes and Docker guide, kept word for word; some are out of date |
+| `docs/archive/` | The previous README, API notes and Docker guide, kept as they were (the old README with only its licence line changed); some are out of date |
 
 ## Configuration
 
@@ -97,8 +97,8 @@ docker run -d -p 3000:80 rowt-ui
 
 Checked: builds and serves the dashboard on port 80, with `/health` answering `healthy`. The build
 fails on purpose without `ROWT_API_ENDPOINT`. With `BUILD_MODE=production` (the default) the image
-builds `dist/`, and on start installs nginx (from the internet, at every container start) and
-serves `dist/` with `nginx.conf`. `BUILD_MODE=development` runs `npm run dev` on 8080 instead.
+builds `dist/`, and each new container installs nginx on start (from the internet; the image does
+not contain it) and serves `dist/` with `nginx.conf`. `BUILD_MODE=development` runs `npm run dev` on 8080 instead.
 
 **How Local deploys it:** Radiate, Local's deployment tool (`G1.Radiate`, service definition
 `Servers/DockerRowtUi.cs` in the `Pack1` deployments), clones this repo's `main` branch, builds the
@@ -122,4 +122,4 @@ their bundle has no server address.
 - The repo is **public** on GitHub.
 - The access token and refresh token live in `localStorage` (`access_token`, `refresh_token`),
   which any script on the page can read.
-- The archived README says MIT; there is no `LICENSE` file.
+- There is no `LICENSE` file; licence to be decided.

@@ -38,8 +38,10 @@ lists this repo but does not run it yet.
   running dashboard against a local rowt-server, and say in the pull request what you did.
 - **Everything in `.env` is baked into the public bundle.** Only the server address and `NODE_ENV`
   belong there; never a key, token or password.
-- **No secrets in the repo.** It is public. Never commit a `.env` or credentials. If you find one,
-  say so without repeating it.
+- **No secrets in the repo.** It is public. Never commit a `.env` or credentials; configuration
+  lives outside the repo (`~/.local-platform/<service>` where local-platform sets one up), and
+  commits never include `ks/`, `dp-keys/` or local config. If you find one, say so without
+  repeating it.
 - **Access is the server's job.** Hiding a button is not protection: any rule about who may do what
   must be enforced in rowt-server, which must check that the caller may act on that item, not only
   that they are signed in.
