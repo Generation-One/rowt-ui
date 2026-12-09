@@ -1,0 +1,125 @@
+# Rowt UI: technical guide
+
+The commands below were run on 8 December 2026 against `main` at `66f0d4e`, on Linux (Ubuntu, Node
+22.23, Docker 28) and on Ubuntu under WSL2 (Node 20.20). What was not run is marked **not run**.
+
+## Stack
+
+Plain TypeScript and DOM code, no UI framework. Bundled by esbuild into one ES module
+(`dist/main.js`, about 340 KB). Server calls go through `rowt-console-sdk` 0.0.1 (from npm, a small
+client for the Rowt API) plus some direct `fetch` calls. QR codes with `qrcode`. No tests, no
+linter.
+
+## Layout
+
+| Path | What is there |
+|---|---|
+| `index.html` | The page shell: loading, login, dashboard and modal containers; loads `public/dashboard.css` and `main.js` |
+| `src/main.ts`, `src/app.ts` | Start-up: checks the configuration, restores the session, switches between login and dashboard |
+| `src/config/app-config.ts` | Where the server address comes from (see Configuration) |
+| `src/services/rowt-sdk-service.ts` | Wraps `rowt-console-sdk`: sign-in, projects, links, `.well-known` files |
+| `src/services/api-client.ts` | The calls the screens use; link create, edit and delete go straight to `/link` with the project's API key |
+| `src/services/auth-service.ts` | Signed-in state; tokens are kept in the browser's `localStorage` by the SDK |
+| `src/components/` | Screens: login, dashboard (tabs Overview, Projects, Links, Well-Known), project manager, link list and form, QR code modal, well-known editor, configuration error |
+| `src/types/`, `src/utils/` | Types; DOM helpers, data formatting, short-URL building |
+| `public/` | `dashboard.css`, favicon (copied into `dist/public`) |
+| `build.js` | The build (see below) |
+| `dev-server.js` | Builds, then serves `dist/` on port 8080 |
+| `Dockerfile`, `docker-entrypoint.sh`, `nginx.conf`, `docker-compose*.yml`, `Makefile`, `docker-build.sh`, `validate-docker.js` | The container build and helpers |
+| `build.sh`, `serve-local.js`, `test-custom-shortcode.html`, `assets/` | Old helpers, not used by the build (see Old files) |
+| `docs/archive/` | The previous README, API notes and Docker guide, kept as they were (the old README with only its licence line changed); some are out of date |
+
+## Configuration
+
+One setting: **`ROWT_API_ENDPOINT`**, the rowt-server base address (for example
+`http://localhost:3000`). It is read **at build time**: `build.js` reads `.env` in the repo root and
+bakes every key in it into the bundle (`process.env.<KEY>` through esbuild `--define`). Changing the
+server means rebuilding. `NODE_ENV=development` adds console logging.
+
+If the bundle has no address, the page also looks for `window.ROWT_API_ENDPOINT` (or a
+`<meta name="rowt-api-endpoint">` tag), and otherwise shows a configuration error screen. That
+screen offers to save an address in `localStorage`, but nothing reads it back, so it does not help.
+
+`.env` is git-ignored; `.env.example` is the template. Every key in `.env` ends up readable in the
+public bundle, so never put anything secret there.
+
+Short links shown in the dashboard (and their QR codes) are built as
+`<ROWT_API_ENDPOINT>/<code>`, so the address must be the public one the links should carry.
+
+## Install, build and check
+
+Needs Node 18 or later (the image uses 18; checked with 20 and 22) and npm. No private packages.
+
+```sh
+npm ci
+cp .env.example .env          # then set ROWT_API_ENDPOINT
+npm run build                 # node build.js -> dist/ (index.html, main.js, public/)
+npx tsc --noEmit              # type check
+```
+
+| Command | Result on 8 Dec 2026 |
+|---|---|
+| `npm ci` | passes (59 packages, a few seconds; npm reports known vulnerabilities) |
+| `npm run build` | passes (under a second); fails with a clear message if `.env` has no `ROWT_API_ENDPOINT` |
+| `npx tsc --noEmit` | **fails with one error**: `WellKnownComponent.showError` is private but public in `BaseComponent` (`src/components/well-known-component.ts`). The build does not type-check (esbuild only strips types), so the bundle still builds |
+
+There are no tests and no CI. `make test` calls `npm test`, which does not exist. Say in a pull
+request how you checked a change (in the running dashboard, against a local rowt-server).
+
+## Run it on your own computer
+
+1. Run [rowt-server](https://github.com/Generation-One/rowt-server) locally (its
+   `docs/technical.md`, "Run it on your own computer"); say it listens on `http://localhost:3000`.
+2. In this repo:
+   ```sh
+   npm ci
+   printf 'ROWT_API_ENDPOINT=http://localhost:3000\nNODE_ENV=development\n' > .env
+   npm run dev                   # builds, then serves dist/ on http://localhost:8080
+   ```
+3. Open `http://localhost:8080` and sign in with the server's admin email and password.
+
+Checked on 8 Dec 2026: `npm run dev` built and served the page, `main.js` and the stylesheet on
+port 8080 (status 200), and the bundle carried the configured address. **Not run:** signing in and
+using the screens in a browser. `dev-server.js` does not watch files: stop it and run it again after
+a change (`npm run dev:watch` also exists but runs a watcher and a server together in one shell).
+
+The server must allow the dashboard's origin; rowt-server allows any origin.
+
+Local's shared local setup ([local-platform](https://github.com/Generation-One/local-platform),
+`./lp`) lists this repo but cannot run it yet (its UI runner expects a Vite app).
+
+## Build the image, and deploy
+
+```sh
+docker build --build-arg ROWT_API_ENDPOINT=https://<rowt-server address> -t rowt-ui .
+docker run -d -p 3000:80 rowt-ui
+```
+
+Checked: builds and serves the dashboard on port 80, with `/health` answering `healthy`. The build
+fails on purpose without `ROWT_API_ENDPOINT`. With `BUILD_MODE=production` (the default) the image
+builds `dist/`, and each new container installs nginx on start (from the internet; the image does
+not contain it) and serves `dist/` with `nginx.conf`. `BUILD_MODE=development` runs `npm run dev` on 8080 instead.
+
+**How Local deploys it:** Radiate, Local's deployment tool (`G1.Radiate`, service definition
+`Servers/DockerRowtUi.cs` in the `Pack1` deployments), clones this repo's `main` branch, builds the
+`Dockerfile` with `ROWT_API_ENDPOINT` set to the server's public address, and runs it behind
+Traefik. **Merging to `main` is what the next deploy picks up.**
+
+The compose files and the `Makefile` are the original author's own Docker set-up, not how Local
+deploys. `docker-compose.prod.yml` expects an external network `traefik-network`, and the
+`Makefile` uses the old `docker-compose` command; **not run**.
+
+## Old files
+
+Not used by the build or the deploy: `build.sh` (an older `tsc` build), `serve-local.js` (serves
+`dist/` and points it at `https://localhost/rowt`), `test-custom-shortcode.html` (a manual test
+page), `assets/` (a second copy of the favicon), `rowt-ui.code-workspace` (an editor file). The
+`build:legacy`, `build:bundle`, `copy-assets` and `watch` scripts build without the `.env` step, so
+their bundle has no server address.
+
+## Things to know
+
+- The repo is **public** on GitHub.
+- The access token and refresh token live in `localStorage` (`access_token`, `refresh_token`),
+  which any script on the page can read.
+- There is no `LICENSE` file; licence to be decided.
