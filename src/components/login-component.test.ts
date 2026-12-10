@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginComponent } from './login-component.js';
+import { AuthService } from '../services/auth-service.js';
+import { getRowtSDK } from '../services/rowt-sdk-service.js';
+import { ConfigLoader } from '../config/app-config.js';
 
 type FakeAuth = { login: ReturnType<typeof vi.fn> };
 
-function mount(auth: FakeAuth) {
+function mount(auth: FakeAuth | AuthService) {
   document.body.innerHTML = '<div id="root"></div>';
   const root = document.getElementById('root') as HTMLElement;
   const component = new LoginComponent(root, auth as never);
@@ -55,10 +58,46 @@ describe('LoginComponent', () => {
     expect(onSuccess).toHaveBeenCalled();
   });
 
-  it('shows "Invalid email or password." when the server refuses', async () => {
-    auth.login.mockRejectedValue(new Error('Request failed with status code 401'));
-    const { root } = mount(auth);
-    await submit(root, 'admin@example.com', 'wrong');
-    expect(root.querySelector('.error')?.textContent).toBe('Invalid email or password.');
+  // The whole path of a refused sign-in: this screen, AuthService, the SDK wrapper and the SDK's
+  // own HTTP client. Only the network is replaced, by an answer shaped like rowt-server's: it
+  // refuses a wrong password with 400 and a Nest error body (never 401).
+  describe('when rowt-server refuses the sign-in with 400', () => {
+    afterEach(() => {
+      getRowtSDK().reset();
+      ConfigLoader.getInstance().reset();
+    });
+
+    it('shows "Login failed", whatever the server said', async () => {
+      vi.stubEnv('ROWT_API_ENDPOINT', 'http://rowt.test');
+      const sdkService = getRowtSDK();
+      await sdkService.initialize();
+
+      const requests: Array<{ method?: string; url?: string }> = [];
+      (sdkService as any).sdk.client.defaults.adapter = (config: any) => {
+        requests.push({ method: config.method, url: config.url });
+        return Promise.reject(
+          Object.assign(new Error('Request failed with status code 400'), {
+            isAxiosError: true,
+            config,
+            response: {
+              status: 400,
+              statusText: 'Bad Request',
+              headers: {},
+              config,
+              data: { statusCode: 400, message: 'Password did not match', error: 'Bad Request' },
+            },
+          }),
+        );
+      };
+
+      const { root } = mount(new AuthService());
+      await submit(root, 'admin@example.com', 'wrong');
+
+      // The stand-in answered, so no real request was made.
+      expect(requests).toEqual([{ method: 'post', url: '/auth/login' }]);
+      // The screen shows one fixed text: the service layer drops the status and the server's words.
+      expect(root.querySelector('.error')?.textContent).toBe('Login failed');
+      expect(localStorage.getItem('access_token')).toBeNull();
+    });
   });
 });

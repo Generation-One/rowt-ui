@@ -2,9 +2,10 @@
 name: rowt-ui-run-and-check
 description:
   "Building, running and proving a change in rowt-ui (the dashboard for Local's link server): the
-  build-time server address, what npm run dev does and does not do, why the build passes while
-  type-check fails, how to prove a screen change with no tests, and the Docker image. Triggers: run
-  rowt-ui, ROWT_API_ENDPOINT, build.js, tsc error showError, dev server, prove a dashboard change,
+  build-time server address, what npm run dev does and does not do, why the build does not
+  type-check (run npm run typecheck as well), how to prove a change (tests, CI and your own check),
+  and the Docker image. Triggers: run
+  rowt-ui, ROWT_API_ENDPOINT, build.js, typecheck, dev server, prove a dashboard change,
   .env baked into bundle, make test."
 ---
 
@@ -62,5 +63,5 @@ not make obvious.
 ## Checklist
 
 - `.env` holds only the server address (local) and `NODE_ENV`; not committed.
-- Build passes, `tsc` shows the same single error.
+- Build, `npm run typecheck` and `npm test` pass.
 - Tried against a local rowt-server; the pull request says what was and was not tried in a browser.
