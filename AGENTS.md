@@ -83,6 +83,6 @@ Pass these in `context_search` `sources` before reading the code: Fold first, th
 
 Read the one that matches the task, in [dev-skills/](dev-skills/):
 
-- `rowt-ui-run-and-check`: the build-time server address, running it, proving a change with no tests.
+- `rowt-ui-run-and-check`: the build-time server address, running it, proving a change (tests, CI and your own check).
 - `rowt-ui-server-contract`: what the dashboard sends (token or project key), what it leaves to the
   server, and the traps in sign-in on reload, short URLs and the `.well-known` editor.

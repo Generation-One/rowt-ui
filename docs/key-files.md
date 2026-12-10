@@ -59,7 +59,7 @@ files in other repos complete the picture (last section).
 18. `src/components/well-known-component.ts`: lists, creates, edits and deletes the `.well-known`
     files. This is the screen to use when an app's id, key or link path changes.
 19. `src/components/base-component.ts`: the base class every screen extends (render, loading, error
-    helpers). The one tsc error is a `showError` visibility clash with this class.
+    helpers).
 
 ## Files in other repos that complete the picture
 
