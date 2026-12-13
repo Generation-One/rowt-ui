@@ -15,6 +15,7 @@ export class LinkManagerComponent extends BaseComponent {
   private linkFormComponent: LinkFormComponent | null = null;
   private qrCodeModalComponent: QRCodeModalComponent | null = null;
   private editingLink: Link | null = null;
+  private isCreatingLink = false;
 
   constructor(container: HTMLElement, apiClient: ApiClient) {
     super(container);
@@ -138,8 +139,15 @@ export class LinkManagerComponent extends BaseComponent {
   }
 
   private async handleCreateLink(data: CreateLinkRequest): Promise<void> {
+    if (this.isCreatingLink) {
+      return;
+    }
+    this.isCreatingLink = true;
     try {
-      const shortUrl = await this.apiClient.createLink(data);
+      const createdLink = await this.apiClient.createLink(data);
+      const shortUrl =
+        createdLink.shortUrl ||
+        (await generateShortUrl(createdLink.shortCode || createdLink.id));
       this.showSuccess(`Link created successfully! Short URL: ${shortUrl}`);
 
       // Show list view which will create a new LinkListComponent and load fresh data
@@ -147,6 +155,8 @@ export class LinkManagerComponent extends BaseComponent {
     } catch (error) {
       console.error('Failed to create link:', error);
       throw error; // Let the form component handle the error display
+    } finally {
+      this.isCreatingLink = false;
     }
   }
 

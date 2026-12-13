@@ -21,10 +21,6 @@ export class AuthService extends EventEmitter {
       this.emit('auth:login', this.currentUser);
       return this.currentUser;
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        this.emit('auth:error', error);
-        throw new Error(error.message);
-      }
       this.emit('auth:error', error);
       throw error;
     }

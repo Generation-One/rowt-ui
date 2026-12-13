@@ -106,14 +106,36 @@ export class LoginComponent extends BaseComponent {
       console.error('Login failed:', error);
       
       let errorMessage = 'Login failed. Please try again.';
-      if (error instanceof Error) {
-        if (error.message.includes('401') || error.message.includes('Unauthorized')) {
-          errorMessage = 'Invalid email or password.';
-        } else if (error.message.includes('Network')) {
-          errorMessage = 'Network error. Please check your connection.';
-        } else {
-          errorMessage = error.message;
-        }
+      const status: number | undefined =
+        typeof (error as any)?.status === 'number'
+          ? (error as any).status
+          : typeof (error as any)?.originalError?.response?.status === 'number'
+            ? (error as any).originalError.response.status
+            : undefined;
+      const rawMessage = error instanceof Error ? error.message : '';
+      const origMessage =
+        typeof (error as any)?.originalError?.message === 'string'
+          ? (error as any).originalError.message
+          : '';
+      const origCode =
+        typeof (error as any)?.originalError?.code === 'string'
+          ? (error as any).originalError.code
+          : '';
+
+      if (
+        status === 400 ||
+        status === 401 ||
+        /401|unauthorized|invalid email or password|password did not match/i.test(rawMessage)
+      ) {
+        errorMessage = 'Invalid email or password.';
+      } else if (
+        origCode === 'ERR_NETWORK' ||
+        /network/i.test(rawMessage) ||
+        /network/i.test(origMessage)
+      ) {
+        errorMessage = 'Network error. Please check your connection.';
+      } else if (rawMessage) {
+        errorMessage = rawMessage;
       }
       
       this.showError(errorMessage);

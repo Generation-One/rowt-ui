@@ -17,6 +17,7 @@ export class LinkFormComponent extends BaseComponent {
   private form: HTMLFormElement | null = null;
   private urlPreview: HTMLElement | null = null;
   private isValidatingUrl = false;
+  private isSubmitting = false;
 
   constructor(container: HTMLElement, apiClient: ApiClient, config: LinkFormConfig) {
     super(container);
@@ -174,8 +175,7 @@ export class LinkFormComponent extends BaseComponent {
     
     const submitBtn = this.createButton(
       this.config.mode === 'create' ? 'Create Link' : 'Update Link',
-      'btn btn-primary',
-      () => this.form?.requestSubmit()
+      'btn btn-primary'
     );
     submitBtn.type = 'submit';
     
@@ -1251,6 +1251,15 @@ export class LinkFormComponent extends BaseComponent {
       }
     }
 
+    if (this.isSubmitting) {
+      return;
+    }
+    this.isSubmitting = true;
+    const submitBtn = this.form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+    }
+
     try {
       this.setLoading(true);
       
@@ -1307,6 +1316,10 @@ export class LinkFormComponent extends BaseComponent {
       const errorMessage = this.getFormattedErrorMessage(error);
       this.showError(errorMessage);
     } finally {
+      this.isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+      }
       this.setLoading(false);
     }
   }
