@@ -29,13 +29,9 @@ This skill is the dashboard's side of that contract. Our own page is [docs/data-
 
 ## Traps
 
-- **A refused refresh hangs the page.** When the server answers the SDK's `POST /auth/refresh` with
-  401, that answer goes through the same response interceptor (`RowtConsole.js:26` to `:56`) and is
-  queued behind itself: the refresh never settles, the tokens are not cleared, the original call
-  never resolves or rejects, and later 401s hang too. A page reload (5-second limit, then sign-out)
-  is the only way out. Do not rely on "the SDK clears the tokens when the refresh fails": it does
-  not (**ran**, against a stub that refused everything). A change that needs a clean sign-out on an
-  expired session has to handle it in the dashboard, not expect it from the SDK.
+- **Token refresh on 401 is handled by `RowtSDKService`'s single-flight response interceptor.** It
+  replaces `rowt-console-sdk`'s default interceptor so a 401 from `POST /auth/refresh` never re-enters
+  the refresh queue: stale tokens are cleared immediately and all queued 401 callers reject cleanly.
 - **"Who am I" after a page reload is unreliable.** `AuthService.checkAuthStatus` sets the signed-in
   user from `GET /users/currentUser`, and the server's answer is a user row that may not be the
   signed-in one. The id used to create a project (`handleCreateProject`) comes
@@ -45,11 +41,10 @@ This skill is the dashboard's side of that contract. Our own page is [docs/data-
 - **The API key is in the page.** `getUserProjects` returns each project's key and the form puts it in
   the link request; a change that logs or displays more of it changes who can see it. Do not log
   request bodies (`api-client.ts` already prints a lot to the console).
-- **`createLink` treats the server's answer as the short code.** The server returns the short URL as
-  plain text, and returns an error also as plain text with status 201, so `response.ok` is true for
-  both. A change here must read the text for a failure, not only the status. Today the success
-  banner (`LinkManagerComponent.handleCreateLink`) prints the returned object, "Short URL: [object
-  Object]", and a refused create shows the same banner and no link.
+- **`createLink` validates the server's short URL response.** `ApiClient.createLink` rejects non-2xx
+  statuses as well as non-URL / error text returned with a 2xx status, and extracts `shortUrl` and
+  `shortCode` so `LinkManagerComponent.handleCreateLink` displays the actual short URL string in its
+  success toast.
 - **Short URLs and QR codes are `<ROWT_API_ENDPOINT>/<code>`** (`generateShortUrl`,
   `QRCodeModalComponent.getEffectiveUrl`). Local's live links are `https://r-api.the-local.one/<code>`;
   a build with another address prints codes that point there. Check the address before printing a QR

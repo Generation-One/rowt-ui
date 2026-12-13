@@ -57,9 +57,6 @@ export class ApiClient {
         user
       };
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        throw new Error(error.message);
-      }
       throw error;
     }
   }
@@ -79,9 +76,6 @@ export class ApiClient {
       await this.ensureInitialized();
       return await this.sdkService.getCurrentUser();
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        throw new Error(error.message);
-      }
       throw error;
     }
   }
@@ -114,9 +108,6 @@ export class ApiClient {
       const sdkProjects = await this.sdkService.getUserProjects();
       return transformProjects(sdkProjects);
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        throw new Error(error.message);
-      }
       throw error;
     }
   }
@@ -126,9 +117,6 @@ export class ApiClient {
       await this.ensureInitialized();
       return await this.sdkService.createProject(projectData);
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        throw new Error(error.message);
-      }
       throw error;
     }
   }
@@ -160,9 +148,6 @@ export class ApiClient {
       await this.ensureInitialized();
       return await this.sdkService.getProjectById(id, { includeLinks: true });
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        throw new Error(error.message);
-      }
       throw error;
     }
   }
@@ -201,15 +186,22 @@ export class ApiClient {
           // If we can't read the response body, use the default message
         }
 
-        throw new Error(errorMessage);
+        const err = new Error(errorMessage) as Error & { status?: number };
+        err.status = response.status;
+        throw err;
       }
 
-      // The API returns just the short code, we need to construct a Link object
-      const shortCode = await response.text();
+      // rowt-server returns the created short URL as plain text (e.g. "https://host/code" or "localhost:3000/code").
+      // Guard against non-URL / error payloads returned with a 2xx status.
+      const rawBody = (await response.text()).trim();
+      const parsedShortLink = this.parseCreatedLinkResponse(rawBody);
 
-      // Return a basic Link object - the real data will be fetched when refreshing
+      // Return a Link object carrying the actual shortUrl and shortCode
       return {
-        id: shortCode,
+        id: parsedShortLink.shortCode,
+        shortCode: parsedShortLink.shortCode,
+        shortUrl: parsedShortLink.shortUrl,
+        projectId: linkData.projectId,
         url: linkData.url,
         title: linkData.title,
         description: linkData.description,
@@ -225,15 +217,67 @@ export class ApiClient {
     }
   }
 
+  private parseCreatedLinkResponse(rawBody: string): { shortUrl: string; shortCode: string } {
+    if (!rawBody) {
+      throw new Error('Failed to create link: empty response from server');
+    }
+
+    // If the server sent a JSON error payload despite a 2xx status, surface its message.
+    if (rawBody.startsWith('{') || rawBody.startsWith('[')) {
+      let jsonErrorMessage = 'Failed to create link: unexpected JSON response from server';
+      try {
+        const parsed = JSON.parse(rawBody);
+        if (typeof parsed?.message === 'string' && parsed.message.trim()) {
+          jsonErrorMessage = parsed.message.trim();
+        } else if (typeof parsed?.error === 'string' && parsed.error.trim()) {
+          jsonErrorMessage = parsed.error.trim();
+        }
+      } catch {
+        // Fall through with default error
+      }
+      throw new Error(jsonErrorMessage);
+    }
+
+    // Plain-text error messages (e.g. "Unauthorized", "Custom shortcode already exists...") contain
+    // spaces or fail URL parsing without a host + path segment.
+    if (/\s/.test(rawBody)) {
+      throw new Error(rawBody);
+    }
+
+    const candidateUrl = /^https?:\/\//i.test(rawBody)
+      ? rawBody
+      : rawBody.startsWith('localhost')
+        ? `http://${rawBody}`
+        : null;
+
+    if (!candidateUrl) {
+      throw new Error(rawBody);
+    }
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(candidateUrl);
+    } catch {
+      throw new Error(rawBody);
+    }
+
+    const shortCode = parsedUrl.pathname.replace(/^\/+/, '').trim();
+    if (!shortCode) {
+      throw new Error(`Failed to create link: invalid short URL "${rawBody}"`);
+    }
+
+    return {
+      shortUrl: candidateUrl,
+      shortCode,
+    };
+  }
+
   async getLinksByProject(projectId: string): Promise<Link[]> {
     try {
       await this.ensureInitialized();
       const links = await this.sdkService.getLinksByProjectId(projectId, true);
       return transformLinks(Array.isArray(links) ? links : [], projectId);
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        throw new Error(error.message);
-      }
       throw error;
     }
   }
@@ -371,9 +415,6 @@ export class ApiClient {
         totalPages: Math.ceil(filteredLinks.length / limit)
       };
     } catch (error) {
-      if (error instanceof RowtSDKError) {
-        throw new Error(error.message);
-      }
       throw error;
     }
   }

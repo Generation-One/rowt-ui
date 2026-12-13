@@ -58,21 +58,67 @@ export class ConfigLoader {
   }
 
   /**
+   * Read build-time ROWT_API_ENDPOINT safely (esbuild replaces `process.env.ROWT_API_ENDPOINT`;
+   * try/catch avoids ReferenceError in browsers when not replaced at build time).
+   */
+  private readBuildTimeEndpoint(): string | undefined {
+    try {
+      return process.env.ROWT_API_ENDPOINT;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Read build-time NODE_ENV safely without throwing when `process` is undefined.
+   */
+  private readBuildTimeNodeEnv(): string | undefined {
+    try {
+      return process.env.NODE_ENV;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * Get API endpoint from build-time environment or runtime injection
    */
   private getApiEndpoint(): string | null {
     // 1. Check build-time environment variables (injected by esbuild)
-    // esbuild will replace process.env.ROWT_API_ENDPOINT with the actual value
-    const buildTimeEndpoint = process.env.ROWT_API_ENDPOINT;
-    if (buildTimeEndpoint) {
-      return buildTimeEndpoint;
+    const buildTimeEndpoint = this.readBuildTimeEndpoint();
+    if (typeof buildTimeEndpoint === 'string' && buildTimeEndpoint.trim()) {
+      return buildTimeEndpoint.trim();
     }
 
-    // 2. Check window global (for runtime injection by server)
+    // 2. Check window global (for runtime injection by server / index.html)
     if (typeof window !== 'undefined') {
       const windowGlobal = window as any;
-      if (windowGlobal.ROWT_API_ENDPOINT) {
-        return windowGlobal.ROWT_API_ENDPOINT;
+      if (
+        typeof windowGlobal.ROWT_API_ENDPOINT === 'string' &&
+        windowGlobal.ROWT_API_ENDPOINT.trim()
+      ) {
+        return windowGlobal.ROWT_API_ENDPOINT.trim();
+      }
+    }
+
+    // 3. Check <meta name="rowt-api-endpoint"> tag directly
+    if (typeof document !== 'undefined') {
+      const meta = document.querySelector('meta[name="rowt-api-endpoint"]');
+      const metaContent = meta?.getAttribute('content')?.trim();
+      if (metaContent) {
+        return metaContent;
+      }
+    }
+
+    // 4. Check localStorage override (written by ConfigurationErrorComponent)
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const storedEndpoint = localStorage.getItem('rowt_api_endpoint')?.trim();
+        if (storedEndpoint) {
+          return storedEndpoint;
+        }
+      } catch {
+        // Ignore storage errors in restricted browsing contexts
       }
     }
 
@@ -84,41 +130,25 @@ export class ConfigLoader {
    */
   private getEnvironment(): 'development' | 'production' | 'test' {
     // Check build-time environment variables first
-    if (typeof process !== 'undefined' && process.env?.NODE_ENV) {
-      const nodeEnv = process.env.NODE_ENV;
-      if (nodeEnv === 'development' || nodeEnv === 'production' || nodeEnv === 'test') {
-        return nodeEnv;
-      }
+    const nodeEnv = this.readBuildTimeNodeEnv();
+    if (nodeEnv === 'development' || nodeEnv === 'production' || nodeEnv === 'test') {
+      return nodeEnv;
     }
 
     // Check window global (for runtime injection)
     if (typeof window !== 'undefined') {
       const windowGlobal = window as any;
-      if (windowGlobal.NODE_ENV) {
+      if (
+        windowGlobal.NODE_ENV === 'development' ||
+        windowGlobal.NODE_ENV === 'production' ||
+        windowGlobal.NODE_ENV === 'test'
+      ) {
         return windowGlobal.NODE_ENV;
       }
     }
 
     // Default to production
     return 'production';
-  }
-
-  /**
-   * Validate that the API endpoint is reachable (optional health check)
-   */
-  async validateApiEndpoint(endpoint: string): Promise<boolean> {
-    try {
-      const response = await fetch(`${endpoint}/health`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
-      return response.ok;
-    } catch (error) {
-      console.warn('API endpoint validation failed:', error);
-      return false;
-    }
   }
 
   /**

@@ -148,12 +148,9 @@ deploys. `docker-compose.prod.yml` expects an external network `traefik-network`
 
 Not used by the build or the deploy: `build.sh` (an older `tsc` build), `serve-local.js` (serves
 `dist/` and points it at `https://localhost/rowt`), `test-custom-shortcode.html` (a manual test
-page), `assets/` (a second copy of the favicon), `rowt-ui.code-workspace` (an editor file). Also
-dead: `src/components/link-manager.ts` (an older screen; nothing imports it) and
-`ConfigLoader.validateApiEndpoint` (nothing calls it): do not edit them expecting the dashboard to
-change. The
+page), `assets/` (a second copy of the favicon), `rowt-ui.code-workspace` (an editor file). The
 `build:legacy`, `build:bundle`, `copy-assets` and `watch` scripts build without the `.env` step, so
-their bundle has no server address.
+their bundle falls back to runtime config (`window.ROWT_API_ENDPOINT`, `<meta>`, or `localStorage`).
 
 ## Things to know
 

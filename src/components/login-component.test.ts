@@ -61,13 +61,14 @@ describe('LoginComponent', () => {
   // The whole path of a refused sign-in: this screen, AuthService, the SDK wrapper and the SDK's
   // own HTTP client. Only the network is replaced, by an answer shaped like rowt-server's: it
   // refuses a wrong password with 400 and a Nest error body (never 401).
-  describe('when rowt-server refuses the sign-in with 400', () => {
+  describe('when rowt-server refuses the sign-in', () => {
     afterEach(() => {
       getRowtSDK().reset();
       ConfigLoader.getInstance().reset();
+      localStorage.clear();
     });
 
-    it('shows "Login failed", whatever the server said', async () => {
+    it('shows "Invalid email or password." when rowt-server responds with 400', async () => {
       vi.stubEnv('ROWT_API_ENDPOINT', 'http://rowt.test');
       const sdkService = getRowtSDK();
       await sdkService.initialize();
@@ -93,11 +94,48 @@ describe('LoginComponent', () => {
       const { root } = mount(new AuthService());
       await submit(root, 'admin@example.com', 'wrong');
 
-      // The stand-in answered, so no real request was made.
       expect(requests).toEqual([{ method: 'post', url: '/auth/login' }]);
-      // The screen shows one fixed text: the service layer drops the status and the server's words.
-      expect(root.querySelector('.error')?.textContent).toBe('Login failed');
+      expect(root.querySelector('.error')?.textContent).toBe('Invalid email or password.');
       expect(localStorage.getItem('access_token')).toBeNull();
+    });
+
+    it('shows server error text on 500 and network error message on outage', async () => {
+      vi.stubEnv('ROWT_API_ENDPOINT', 'http://rowt.test');
+      const sdkService = getRowtSDK();
+      await sdkService.initialize();
+
+      (sdkService as any).sdk.client.defaults.adapter = (config: any) =>
+        Promise.reject(
+          Object.assign(new Error('Request failed with status code 500'), {
+            isAxiosError: true,
+            config,
+            response: {
+              status: 500,
+              statusText: 'Internal Server Error',
+              headers: {},
+              config,
+              data: { statusCode: 500, message: 'Database unavailable' },
+            },
+          }),
+        );
+
+      const { root } = mount(new AuthService());
+      await submit(root, 'admin@example.com', 'secret');
+      expect(root.querySelector('.error')?.textContent).toBe('Database unavailable');
+
+      (sdkService as any).sdk.client.defaults.adapter = (config: any) =>
+        Promise.reject(
+          Object.assign(new Error('Network Error'), {
+            isAxiosError: true,
+            code: 'ERR_NETWORK',
+            config,
+          }),
+        );
+
+      await submit(root, 'admin@example.com', 'secret');
+      expect(root.querySelector('.error')?.textContent).toBe(
+        'Network error. Please check your connection.',
+      );
     });
   });
 });

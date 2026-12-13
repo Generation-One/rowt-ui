@@ -21,10 +21,10 @@ not make obvious.
   key in `.env` into the bundle as `process.env.<KEY>` and stops without `ROWT_API_ENDPOINT`.
   `build:bundle`, `build:legacy`, `watch` and `build.sh` skip that step: their output has no server
   address, and the page shows the configuration error.
-- **The server address is fixed at build time and the bundle is public.** To point a build somewhere
-  else, rebuild. There is no runtime fallback: `window.ROWT_API_ENDPOINT` and the `<meta>` tag are
-  never reached in a browser, because `ConfigLoader.getApiEndpoint` throws on `process` first. Never
-  put anything but the address and `NODE_ENV` in `.env`.
+- **The server address is resolved in order:** build-time `process.env.ROWT_API_ENDPOINT` (baked in by
+  `build.js`), then `window.ROWT_API_ENDPOINT`, `<meta name="rowt-api-endpoint">`, and
+  `localStorage.getItem('rowt_api_endpoint')` (without throwing if `process` is undefined in the
+  browser). Never put anything but the address and `NODE_ENV` in `.env`.
 - **The build does not type-check** (esbuild strips types), so run `npm run typecheck` as well; it
   passes on `main` and must stay passing.
 - `npm ci` is plain: no private packages, no token.

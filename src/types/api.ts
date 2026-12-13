@@ -18,6 +18,7 @@ import type { RowtLink, RowtProject } from 'rowt-console-sdk';
 // Extended Link type with UI compatibility properties
 export interface Link extends RowtLink {
   shortCode?: string; // Generated from link ID or server response
+  shortUrl?: string; // Full short URL returned by POST /link
   projectId?: string; // For backward compatibility
   clickCount?: number; // Mapped from lifetimeClicks
   active?: boolean; // Link active status for edit mode

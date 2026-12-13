@@ -20,9 +20,47 @@ import type {
 import { getAppConfig, ConfigurationError } from '../config/app-config.js';
 
 export class RowtSDKError extends Error {
+  public readonly status?: number;
+  public readonly serverMessage?: string;
+
   constructor(message: string, public readonly originalError?: any) {
-    super(message);
+    const status: number | undefined =
+      typeof originalError?.response?.status === 'number'
+        ? originalError.response.status
+        : typeof originalError?.status === 'number'
+          ? originalError.status
+          : undefined;
+
+    const data = originalError?.response?.data;
+    const rawServerMsg =
+      typeof data === 'string'
+        ? data
+        : Array.isArray(data?.message)
+          ? data.message.join(', ')
+          : data?.message || data?.error;
+    const serverMessage =
+      typeof rawServerMsg === 'string' && rawServerMsg.trim()
+        ? rawServerMsg.trim()
+        : undefined;
+
+    const origMessage =
+      typeof originalError?.message === 'string' && originalError.message.trim()
+        ? originalError.message.trim()
+        : undefined;
+
+    const resolvedMessage =
+      serverMessage ||
+      (origMessage && /network/i.test(origMessage) ? origMessage : undefined) ||
+      message;
+
+    super(resolvedMessage);
     this.name = 'RowtSDKError';
+    if (status !== undefined) {
+      this.status = status;
+    }
+    if (serverMessage !== undefined) {
+      this.serverMessage = serverMessage;
+    }
   }
 }
 
@@ -54,6 +92,7 @@ export class RowtSDKService {
     try {
       const config = await getAppConfig();
       this.sdk = new RowtConsole(config.apiEndpoint);
+      this.installSafeRefreshInterceptor(this.sdk);
       this.isInitialized = true;
 
       if (config.environment === 'development') {
@@ -81,6 +120,108 @@ export class RowtSDKService {
     return this.sdk;
   }
 
+  private clearStoredTokens(sdk: RowtConsole): void {
+    if (typeof (sdk as any)?.clearTokens === 'function') {
+      (sdk as any).clearTokens();
+      return;
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+    }
+  }
+
+  /**
+   * Replace the upstream SDK's 401 response interceptor with a single-flight,
+   * deadlock-free refresh handler.
+   *
+   * Upstream rowt-console-sdk queues /auth/refresh's own 401 behind itself and
+   * never rejects queued subscribers on refresh failure, causing callers to hang.
+   */
+  private installSafeRefreshInterceptor(sdk: RowtConsole): void {
+    const client = (sdk as any)?.client;
+    if (!client?.interceptors?.response) {
+      return;
+    }
+
+    if (typeof client.interceptors.response.clear === 'function') {
+      client.interceptors.response.clear();
+    }
+
+    let refreshPromise: Promise<string> | null = null;
+
+    const isRefreshUrl = (url?: string): boolean =>
+      typeof url === 'string' && url.includes('/auth/refresh');
+
+    const isAuthBypassUrl = (url?: string): boolean =>
+      typeof url === 'string' &&
+      (url.includes('/auth/refresh') ||
+        url.includes('/auth/login') ||
+        url.includes('/auth/logout'));
+
+    client.interceptors.response.use(
+      (response: any) => response,
+      async (error: any) => {
+        const config = error?.config;
+        const status = error?.response?.status;
+
+        if (status !== 401 || !config || config._retry || isAuthBypassUrl(config.url)) {
+          if (status === 401 && config && isRefreshUrl(config.url)) {
+            this.clearStoredTokens(sdk);
+          }
+          return Promise.reject(error);
+        }
+
+        config._retry = true;
+
+        if (!refreshPromise) {
+          refreshPromise = (async () => {
+            const refreshToken =
+              typeof localStorage !== 'undefined'
+                ? localStorage.getItem('refresh_token')
+                : null;
+            if (!refreshToken) {
+              this.clearStoredTokens(sdk);
+              throw error;
+            }
+
+            try {
+              const refreshResponse = await client.post(
+                '/auth/refresh',
+                { refresh_token: refreshToken },
+                {
+                  _retry: true,
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: undefined,
+                  },
+                },
+              );
+              const accessToken = refreshResponse?.data?.access_token;
+              const nextRefreshToken = refreshResponse?.data?.refresh_token;
+              if (!accessToken || !nextRefreshToken) {
+                throw new Error('Invalid token response');
+              }
+              localStorage.setItem('access_token', accessToken);
+              localStorage.setItem('refresh_token', nextRefreshToken);
+              return accessToken;
+            } catch (refreshError) {
+              this.clearStoredTokens(sdk);
+              throw refreshError;
+            } finally {
+              refreshPromise = null;
+            }
+          })();
+        }
+
+        const newToken = await refreshPromise;
+        config.headers = config.headers ?? {};
+        config.headers.Authorization = `Bearer ${newToken}`;
+        return client(config);
+      },
+    );
+  }
+
   /**
    * Check if the SDK is properly initialized
    */
@@ -98,9 +239,18 @@ export class RowtSDKService {
   }
 
   async logout(): Promise<string> {
+    const sdk = this.getSDK();
+    const hasRefreshToken =
+      typeof localStorage !== 'undefined' &&
+      Boolean(localStorage.getItem('refresh_token'));
+    if (!hasRefreshToken) {
+      this.clearStoredTokens(sdk);
+      return 'Logout successful';
+    }
     try {
-      return await this.getSDK().logout();
+      return await sdk.logout();
     } catch (error) {
+      this.clearStoredTokens(sdk);
       throw new RowtSDKError('Logout failed', error);
     }
   }
